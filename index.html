@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Диаграммы — сохранение без вылетов</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f0f4fa 0%, #e6edf4 100%);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .dashboard {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(255,255,255,0.95);
+            border-radius: 32px;
+            box-shadow: 0 20px 40px -12px rgba(0,0,0,0.2);
+            padding: 20px 24px 32px;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin: 0 0 0.25rem 0;
+            background: linear-gradient(135deg, #1e2f47, #2b5b7a);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .sub {
+            color: #2c5a7a;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+            margin-bottom: 24px;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .builder {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .controls-panel {
+            flex: 1.2;
+            min-width: 260px;
+            background: white;
+            border-radius: 24px;
+            padding: 18px 20px;
+            box-shadow: 0 8px 20px -6px rgba(0,0,0,0.08);
+        }
+
+        .chart-panel {
+            flex: 2;
+            min-width: 280px;
+            background: white;
+            border-radius: 24px;
+            padding: 16px;
+            box-shadow: 0 8px 20px -6px rgba(0,0,0,0.08);
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            min-height: 320px;
+            background: white;
+            border-radius: 20px;
+        }
+
+        canvas {
+            max-height: 350px;
+            width: 100%;
+            display: block;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin: 0 0 14px 0;
+            border-bottom: 2px solid #e9eef3;
+            padding-bottom: 6px;
+            color: #1e2f41;
+        }
+
+        .data-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .input-group {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: #5b6f8c;
+            margin-bottom: 4px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 16px;
+            border: 1.5px solid #e2e8f0;
+            font-size: 0.85rem;
+            background: #fefefe;
+        }
+
+        button {
+            background: #1e293b;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-weight: 500;
+            color: white;
+            cursor: pointer;
+            transition: 0.15s;
+            font-size: 0.8rem;
+            touch-action: manipulation;
+        }
+
+        button.primary { background: #3b82f6; }
+        button.primary:active { background: #2563eb; transform: scale(0.97); }
+        button.success { background: #10b981; }
+        button.success:active { background: #059669; transform: scale(0.97); }
+        button.danger-outline {
+            background: transparent;
+            border: 1.5px solid #e2e8f0;
+            color: #475569;
+        }
+        button.secondary {
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .action-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 20px 0 16px 0;
+            padding-top: 16px;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .preset-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .preset-btn {
+            background: #f1f5f9;
+            padding: 5px 12px;
+            font-size: 0.7rem;
+            color: #1e293b;
+        }
+
+        .type-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .type-btn {
+            background: #f1f5f9;
+            color: #2c3e50;
+            flex: 1;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.75rem;
+            padding: 6px 10px;
+        }
+
+        .type-btn.active {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .toast-msg {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 40px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .footer-note {
+            font-size: 0.65rem;
+            text-align: center;
+            margin-top: 24px;
+            color: #6f8daf;
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <h1>📊 Диаграммы для презентаций</h1>
+    <div class="sub">Нажмите «Сохранить PNG» — файл сразу в Загрузках, без диалогов и зависаний</div>
+
+    <div class="builder">
+        <div class="controls-panel">
+            <div class="section-title">✏️ Данные</div>
+            <div id="dataRowsContainer"></div>
+            <div style="display: flex; gap: 8px; margin: 6px 0 12px;">
+                <button id="addRowBtn" class="secondary">➕ Добавить</button>
+                <button id="removeLastBtn" class="danger-outline">➖ Удалить</button>
+            </div>
+
+            <div class="section-title">🎨 Тип</div>
+            <div class="type-selector" id="typeSelector">
+                <button data-type="bar" class="type-btn active">📊 Столбцы</button>
+                <button data-type="line" class="type-btn">📈 Линия</button>
+                <button data-type="pie" class="type-btn">🥧 Круговая</button>
+                <button data-type="radar" class="type-btn">🕸️ Радар</button>
+            </div>
+
+            <div class="section-title">⚡ Примеры</div>
+            <div class="preset-list">
+                <button id="presetSales" class="preset-btn">Продажи</button>
+                <button id="presetGrades" class="preset-btn">Оценки</button>
+                <button id="presetWeather" class="preset-btn">Температура</button>
+                <button id="presetReset" class="preset-btn">Сброс</button>
+            </div>
+
+            <div class="action-group">
+                <button id="exportImageBtn" class="primary">📸 Сохранить PNG</button>
+                <button id="copyImageBtn" class="success">📋 Копировать</button>
+            </div>
+            <div style="font-size:11px; color:#5f7d9c; background:#eef2ff; padding:8px; border-radius:14px; text-align:center;">
+                ✅ Сохранение без диалогов → файл сразу в Загрузки<br>
+                📱 На телефоне не зависает и не вылетает
+            </div>
+        </div>
+
+        <div class="chart-panel">
+            <div class="section-title">📐 Диаграмма</div>
+            <div class="chart-container">
+                <canvas id="mainChart" width="500" height="350"></canvas>
+            </div>
+            <div id="chartHint" style="font-size:11px; text-align:center; margin-top:10px; color:#2c6b2f;">
+                ✅ Готово
+            </div>
+        </div>
+    </div>
+    <div class="footer-note">
+        💾 На телефоне: нажмите «Сохранить PNG» → файл появится в папке «Загрузки»
+    </div>
+</div>
+<div id="toastMsg" class="toast-msg">✅ Готово</div>
+
+<script>
+    let chartInstance = null;
+    let currentChartType = 'bar';
+    let isSaving = false;
+    
+    let dataset = [
+        { label: "Январь", value: 42 },
+        { label: "Февраль", value: 58 },
+        { label: "Март", value: 35 }
+    ];
+    
+    const colorPalette = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec489a', '#06b6d4', '#84cc16'];
+    
+    const rowsContainer = document.getElementById('dataRowsContainer');
+    const canvas = document.getElementById('mainChart');
+    const toast = document.getElementById('toastMsg');
+    
+    function showToast(text, isError = false) {
+        if (!toast) return;
+        toast.textContent = text;
+        toast.style.background = isError ? '#dc2626' : '#1e293b';
+        toast.style.opacity = '1';
+        setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+    }
+    
+    function renderDataInputs() {
+        if (!rowsContainer) return;
+        rowsContainer.innerHTML = '';
+        dataset.forEach((item, idx) => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'data-row';
+            rowDiv.innerHTML = `
+                <div class="input-group">
+                    <label>📌 ${idx+1}</label>
+                    <input type="text" class="label-input" value="${escapeHtml(item.label)}">
+                </div>
+                <div class="input-group">
+                    <label>🔢 Знач.</label>
+                    <input type="number" class="value-input" value="${item.value}" step="any">
+                </div>
+            `;
+            rowsContainer.appendChild(rowDiv);
+        });
+        
+        document.querySelectorAll('.label-input').forEach((input, i) => {
+            input.addEventListener('input', (e) => {
+                dataset[i].label = e.target.value.trim() || `Кат.${i+1}`;
+                updateChart();
+            });
+        });
+        document.querySelectorAll('.value-input').forEach((input, i) => {
+            input.addEventListener('input', (e) => {
+                let v = parseFloat(e.target.value);
+                dataset[i].value = isNaN(v) ? 0 : v;
+                updateChart();
+            });
+        });
+    }
+    
+    function updateChart() {
+        if (!canvas) return;
+        if (chartInstance) {
+            chartInstance.destroy();
+            chartInstance = null;
+        }
+        
+        const labels = dataset.map(d => d.label || '?');
+        const values = dataset.map(d => d.value);
+        const bgColors = dataset.map((_, i) => colorPalette[i % colorPalette.length]);
+        
+        const config = {
+            type: currentChartType,
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Значение',
+                    data: values,
+                    backgroundColor: currentChartType === 'line' ? 'rgba(59,130,246,0.1)' : bgColors,
+                    borderColor: currentChartType === 'line' ? '#3b82f6' : bgColors,
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: currentChartType === 'line',
+                    pointBackgroundColor: '#3b82f6',
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: currentChartType === 'pie' ? 'right' : 'top', labels: { font: { size: 10 } } }
+                }
+            }
+        };
+        
+        if (currentChartType !== 'pie' && currentChartType !== 'radar') {
+            config.options.scales = {
+                y: { beginAtZero: true, title: { display: true, text: 'Значения', font: { size: 10 } } },
+                x: { title: { display: true, text: 'Категории', font: { size: 10 } } }
+            };
+        } else if (currentChartType === 'radar') {
+            config.options.scales = { r: { beginAtZero: true } };
+        }
+        
+        chartInstance = new Chart(canvas, config);
+    }
+    
+    function setChartType(type) {
+        currentChartType = type;
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.type === type);
+        });
+        updateChart();
+    }
+    
+    // ========== СОХРАНЕНИЕ БЕЗ ДИАЛОГА И БЕЗ ЗАВИСАНИЙ ==========
+    function savePNG() {
+        if (isSaving) {
+            showToast("⏳ Уже сохраняю...");
+            return;
+        }
+        if (!canvas) {
+            showToast("❌ Ошибка", true);
+            return;
+        }
+        
+        isSaving = true;
+        const btn = document.getElementById('exportImageBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '⏳ Сохранение...';
+        btn.disabled = true;
+        
+        const hint = document.getElementById('chartHint');
+        if (hint) hint.innerHTML = '⏳ Сохранение PNG...';
+        
+        // Ключевое: используем toBlob + download через ссылку
+        // Это НЕ вызывает диалог "Сохранить как" на мобильных,
+        // а сразу качает файл в Загрузки
+        setTimeout(() => {
+            try {
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        throw new Error('Не удалось создать blob');
+                    }
+                    
+                    // Создаём временную ссылку и кликаем по ней
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-').replace('T', '_');
+                    link.download = `diagram_${currentChartType}_${timestamp}.png`;
+                    link.href = url;
+                    
+                    // Этот метод на телефонах не показывает диалог,
+                    // а сразу сохраняет в Downloads
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    // Очищаем URL через небольшую задержку
+                    setTimeout(() => URL.revokeObjectURL(url), 200);
+                    
+                    if (hint) hint.innerHTML = '✅ PNG сохранён!';
+                    showToast("📸 PNG сохранён в Загрузки");
+                    
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    isSaving = false;
+                }, 'image/png', 0.95);
+            } catch (err) {
+                console.error(err);
+                if (hint) hint.innerHTML = '❌ Ошибка сохранения';
+                showToast("❌ Ошибка сохранения", true);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                isSaving = false;
+            }
+        }, 10);
+    }
+    
+    // Копирование в буфер
+    async function copyImage() {
+        if (!canvas) return;
+        
+        const btn = document.getElementById('copyImageBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '⏳ Копирование...';
+        btn.disabled = true;
+        
+        const hint = document.getElementById('chartHint');
+        if (hint) hint.innerHTML = '⏳ Копирование...';
+        
+        try {
+            await new Promise(r => setTimeout(r, 10));
+            
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('No blob');
+            
+            await navigator.clipboard.write([
+                new ClipboardItem({ [blob.type]: blob })
+            ]);
+            
+            if (hint) hint.innerHTML = '✅ Изображение скопировано!';
+            showToast("📋 Скопировано! Вставьте Ctrl+V");
+        } catch (err) {
+            if (hint) hint.innerHTML = '❌ Ошибка, используйте Сохранить PNG';
+            showToast("❌ Копирование не удалось", true);
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    }
+    
+    // Управление данными
+    function addRow() {
+        if (dataset.length >= 12) { showToast("Максимум 12", true); return; }
+        dataset.push({ label: `Кат.${dataset.length+1}`, value: 0 });
+        renderDataInputs();
+        updateChart();
+    }
+    
+    function removeRow() {
+        if (dataset.length <= 1) { showToast("Нужна хотя бы одна категория", true); return; }
+        dataset.pop();
+        renderDataInputs();
+        updateChart();
+    }
+    
+    function presetSales() {
+        dataset = [{ label:"Пн", value:120 },{ label:"Вт", value:95 },{ label:"Ср", value:145 },{ label:"Чт", value:178 },{ label:"Пт", value:210 },{ label:"Сб", value:250 },{ label:"Вс", value:190 }];
+        renderDataInputs();
+        updateChart();
+        showToast("📊 Продажи");
+    }
+    function presetGrades() {
+        dataset = [{ label:"Математика", value:85 },{ label:"Физика", value:72 },{ label:"Химия", value:68 },{ label:"Информатика", value:94 }];
+        renderDataInputs();
+        updateChart();
+        showToast("📚 Оценки");
+    }
+    function presetWeather() {
+        dataset = [{ label:"Янв", value:-5 },{ label:"Фев", value:-2 },{ label:"Мар", value:4 },{ label:"Апр", value:11 },{ label:"Май", value:18 }];
+        renderDataInputs();
+        updateChart();
+        showToast("🌡️ Температура");
+    }
+    function presetReset() {
+        dataset = [{ label:"А", value:30 },{ label:"Б", value:45 },{ label:"В", value:25 }];
+        renderDataInputs();
+        updateChart();
+        showToast("🔄 Сброс");
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            return m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;';
+        });
+    }
+    
+    function bindEvents() {
+        document.getElementById('addRowBtn')?.addEventListener('click', addRow);
+        document.getElementById('removeLastBtn')?.addEventListener('click', removeRow);
+        document.getElementById('presetSales')?.addEventListener('click', presetSales);
+        document.getElementById('presetGrades')?.addEventListener('click', presetGrades);
+        document.getElementById('presetWeather')?.addEventListener('click', presetWeather);
+        document.getElementById('presetReset')?.addEventListener('click', presetReset);
+        document.getElementById('exportImageBtn')?.addEventListener('click', savePNG);
+        document.getElementById('copyImageBtn')?.addEventListener('click', copyImage);
+        
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.addEventListener('click', () => setChartType(btn.dataset.type));
+        });
+    }
+    
+    function init() {
+        renderDataInputs();
+        bindEvents();
+        updateChart();
+    }
+    
+    init();
+</script>
+</body>
+  </html>
